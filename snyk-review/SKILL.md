@@ -2,7 +2,7 @@
 name: snyk-review
 description: "Use when the user requests a Snyk security review, dependency vulnerability scan, SAST/code scan, repository security assessment, or invokes /snyk-review for a local path or GitHub repository."
 allowed-tools: [Read, Glob, Grep, Bash]
-license: "UNLICENSED"
+license: "Apache-2.0"
 metadata:
   author: ddjonline
   triggers:
