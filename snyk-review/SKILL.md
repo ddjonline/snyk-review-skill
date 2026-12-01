@@ -93,11 +93,30 @@ echo "SNYK_ORG_ID=${SNYK_ORG_ID:-<unset>}"
 
 Run the Snyk auth flow to start OAuth login into Snyk:
 
+Skip this step if already authenticated (`SNYK_TOKEN` is set, or `snyk whoami --experimental` succeeds).
+
+On WSL or any headless/remote shell, `snyk auth` often cannot launch a browser, so always capture its output and surface the login URL to the user. Run it in the background, writing output to a log file:
+
 ```bash
-snyk auth
+AUTH_LOG="$(mktemp)"
+# On WSL, point BROWSER at wslview (from wslu) if present so the Windows browser opens.
+if grep -qi microsoft /proc/version 2>/dev/null && command -v wslview >/dev/null 2>&1; then
+  export BROWSER=wslview
+fi
+snyk auth >"$AUTH_LOG" 2>&1 &
+AUTH_PID=$!
+sleep 5
+# Print the generated login URL so the user can open it manually.
+grep -Eo 'https?://[^[:space:]]+' "$AUTH_LOG" | head -n 1
+echo "Auth log: $AUTH_LOG (pid $AUTH_PID)"
 ```
 
-This opens a browser (or prints a URL) for the user to complete OAuth. Wait for the command to finish successfully before continuing. If auth fails, stop and report the error.
+Then:
+
+1. **Print the URL in your reply** (do not rely on the tool output being visible) and tell the user: "If your browser did not open, copy this URL into a browser on your laptop and complete the login."
+2. If no URL appears yet, wait a few more seconds and re-read `$AUTH_LOG`.
+3. Poll until done: `wait "$AUTH_PID"` (or check `kill -0 "$AUTH_PID"`), then `cat "$AUTH_LOG"` to confirm success. Verify with `snyk whoami --experimental` if available.
+4. If auth fails or times out, stop and report the error.
 
 If there is no browser or no interactive terminal, ask the user with the interactive prompt/question tool whether they have a `SNYK_TOKEN` set or can set one, and tell them to export it in their environment. Do not ask them to paste it into the chat.
 
@@ -142,7 +161,7 @@ If either scan found zero issues, state that clearly. If scans failed (e.g., uns
 
 ## Notes & Best Practices
 
-- `snyk auth` requires interactive browser/OAuth; in headless environments use `snyk auth <token>` or set `SNYK_TOKEN`.
+- `snyk auth` requires interactive browser/OAuth; in WSL/headless environments print the login URL for the user to open manually (see Step 4), or set `SNYK_TOKEN`.
 - Respect `.snyk` ignore policies and `snyk ignore` entries present in the repo.
 - For IaC scanning, additionally run `snyk iac test`.
 - For container images, run `snyk container test <image>`.
